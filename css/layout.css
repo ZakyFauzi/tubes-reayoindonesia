@@ -1,0 +1,667 @@
+/* ==========================================================================
+   AYO Indonesia — Responsive Layouts (Mobile-First PWA + Desktop Dashboard)
+   ========================================================================== */
+
+/* ==========================================================================
+   AUTH FULL-SCREEN PORTAL (Production Login & Register Layout)
+   ========================================================================== */
+.auth-page {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: 1fr;
+  background-color: var(--surface-canvas);
+}
+
+.auth-hero {
+  display: none;
+}
+
+.auth-main {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px 40px;
+  min-height: 100vh;
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 440px;
+  background-color: var(--surface-white);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-card);
+  padding: 28px 24px;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.auth-disclosure {
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-default);
+  background-color: var(--surface-canvas);
+  padding: 10px 14px;
+}
+
+.auth-disclosure summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.auth-disclosure summary::-webkit-details-marker {
+  display: none;
+}
+
+.auth-disclosure[open] summary {
+  color: var(--brand-primary);
+  margin-bottom: 10px;
+}
+
+.auth-acc-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background-color: var(--surface-white);
+  border: 1px solid var(--border-default);
+  text-align: left;
+  width: 100%;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.auth-acc-row:hover {
+  border-color: var(--brand-primary);
+  background-color: var(--brand-row-tint);
+}
+
+@media (min-width: 960px) {
+  .auth-page {
+    grid-template-columns: minmax(420px, 1.05fr) minmax(480px, 1fr);
+  }
+
+  .auth-hero {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 48px 52px;
+    background: linear-gradient(155deg, #9E0620 0%, #740417 100%);
+    color: #FFFFFF;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .auth-hero-photo {
+    width: 100%;
+    height: 240px;
+    object-fit: cover;
+    border-radius: var(--radius-card);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
+  }
+
+  .auth-hero-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px;
+    border-radius: var(--radius-pill);
+    background-color: rgba(255, 255, 255, 0.14);
+    color: #FFFFFF;
+    font-size: 12px;
+    font-weight: 500;
+    align-self: flex-start;
+  }
+
+  .auth-card {
+    padding: 36px 32px;
+  }
+}
+
+/* ==========================================================================
+   PLAYER & COMMUNITY PWA SHELL (Mobile-first, Adaptive Tablet/Desktop)
+   ========================================================================== */
+.player-shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--surface-canvas);
+}
+
+/* Desktop Sidebar for Player Mode (>= 960px) */
+.player-desktop-rail {
+  display: none;
+}
+
+.player-main-wrap {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding-bottom: calc(var(--player-nav-h) + 16px);
+}
+
+.player-topbar {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky);
+  min-height: var(--player-topbar-h);
+  background-color: var(--surface-white);
+  border-bottom: 1px solid var(--border-default);
+  padding: 8px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.player-topbar-left {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.player-topbar-title {
+  font-size: 18px;
+  line-height: 26px;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.player-topbar-right {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-shrink: 0;
+}
+
+.player-content {
+  width: 100%;
+  max-width: 960px;
+  min-width: 0;
+  margin: 0 auto;
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.player-content.is-narrow {
+  max-width: 560px;
+}
+
+/* Mobile Bottom Nav (Exact 4 Tabs from Figma M02/M08/M09/M20) */
+.player-bottom-nav {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--player-nav-h);
+  background-color: var(--surface-white);
+  border-top: 1px solid var(--border-default);
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  align-items: center;
+  padding: 4px 8px env(safe-area-inset-bottom, 4px);
+  z-index: var(--z-nav);
+}
+
+.player-nav-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 52px;
+  border-radius: var(--radius-default);
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 500;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.player-nav-item:hover {
+  background-color: var(--surface-canvas);
+}
+
+.player-nav-item.is-active {
+  color: var(--brand-primary);
+}
+
+.player-nav-icon {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+@media (min-width: 960px) {
+  .player-shell {
+    flex-direction: row;
+  }
+
+  .player-desktop-rail {
+    display: flex;
+    flex-direction: column;
+    width: 248px;
+    flex-shrink: 0;
+    background-color: var(--surface-white);
+    border-right: 1px solid var(--border-default);
+    padding: var(--space-5) var(--space-3);
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
+    gap: var(--space-4);
+  }
+
+  .player-rail-brand {
+    padding: 4px 12px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .player-rail-section {
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    color: var(--text-secondary);
+    padding: 8px 12px 4px;
+    text-transform: uppercase;
+  }
+
+  .player-rail-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .player-rail-link {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 44px;
+    padding: 0 12px;
+    border-radius: var(--radius-default);
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    transition: all 0.15s ease;
+    text-align: left;
+    width: 100%;
+  }
+
+  .player-rail-link:hover {
+    background-color: var(--surface-canvas);
+    color: var(--text-primary);
+  }
+
+  .player-rail-link.is-active {
+    background-color: var(--brand-tint);
+    color: var(--brand-primary);
+  }
+
+  .player-main-wrap {
+    padding-bottom: var(--space-8);
+  }
+
+  .player-content {
+    padding: var(--space-6) var(--space-8);
+  }
+
+  .player-bottom-nav {
+    display: none;
+  }
+}
+
+/* Responsive Grids inside Player */
+.grid-2 {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-3);
+}
+
+.grid-2-always {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.grid-3 {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-4);
+}
+
+@media (min-width: 640px) {
+  .grid-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 840px) {
+  .grid-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* ==========================================================================
+   PENGELOLA VENUE / ADMIN DASHBOARD SHELL (Figma 02 Pengelola Desktop)
+   ========================================================================== */
+.admin-shell {
+  min-height: 100vh;
+  display: flex;
+  background-color: var(--surface-canvas);
+  position: relative;
+}
+
+.admin-sidebar {
+  width: var(--admin-sidebar-w);
+  flex-shrink: 0;
+  background-color: var(--surface-white);
+  border-right: 1px solid var(--border-default);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 24px 12px 20px;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+  z-index: var(--z-drawer);
+}
+
+.admin-sidebar-top {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.admin-brand-block {
+  padding: 0 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.admin-brand-sub {
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  letter-spacing: 0.04em;
+}
+
+.admin-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.admin-nav-btn {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 16px;
+  border-radius: var(--radius-default);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.admin-nav-btn:hover {
+  background-color: var(--surface-canvas);
+  color: var(--text-primary);
+}
+
+.admin-nav-btn.is-active {
+  background-color: var(--brand-tint);
+  color: var(--brand-primary);
+}
+
+.admin-sidebar-footer {
+  padding: 16px 12px 0;
+  border-top: 1px solid var(--border-default);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.admin-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Crimson Header Venue Bar (Exact #9E0620, 88px height) */
+.admin-header {
+  min-height: var(--admin-header-h);
+  background-color: var(--brand-primary);
+  color: var(--surface-white);
+  padding: 14px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky);
+}
+
+@media (min-width: 1024px) {
+  .admin-header {
+    padding: 14px 32px;
+  }
+}
+
+.admin-header-left {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.admin-menu-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-default);
+  background-color: rgba(255, 255, 255, 0.14);
+  color: var(--surface-white);
+  font-size: 18px;
+  flex-shrink: 0;
+}
+
+.admin-venue-kicker {
+  font-size: 10px;
+  line-height: 14px;
+  font-weight: 500;
+  color: var(--brand-on-dark-muted);
+  letter-spacing: 0.04em;
+}
+
+.admin-venue-select {
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+  background-color: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  color: var(--surface-white);
+  font-size: 18px;
+  line-height: 26px;
+  font-weight: 500;
+  padding: 2px 30px 2px 4px;
+  margin-left: -4px;
+  cursor: pointer;
+  white-space: nowrap;
+  max-width: 100%;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+}
+
+.admin-venue-select::picker-icon {
+  display: none;
+}
+
+.admin-venue-select:hover {
+  background-color: rgba(255, 255, 255, 0.12);
+}
+
+.admin-venue-select option {
+  color: var(--text-primary);
+  background-color: var(--surface-white);
+}
+
+.admin-header-user {
+  text-align: right;
+  font-size: 13px;
+  line-height: 18px;
+  flex-shrink: 0;
+}
+
+.admin-header-user-role {
+  color: var(--brand-on-dark-muted);
+  font-weight: 400;
+}
+
+.admin-content {
+  width: 100%;
+  max-width: 1216px;
+  min-width: 0;
+  padding: 24px 16px 40px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+@media (min-width: 1024px) {
+  .admin-menu-toggle {
+    display: none;
+  }
+
+  .admin-content {
+    padding: 32px;
+  }
+
+  .admin-venue-select {
+    font-size: 20px;
+    line-height: 28px;
+  }
+}
+
+/* Mobile/Tablet Drawer for Admin Sidebar */
+.admin-drawer-backdrop {
+  display: none;
+}
+
+@media (max-width: 1023px) {
+  .admin-sidebar {
+    position: fixed;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    height: auto;
+    transform: translateX(-100%);
+    transition: transform 0.22s ease;
+    box-shadow: var(--shadow-md);
+  }
+
+  .admin-sidebar.is-open {
+    transform: translateX(0);
+  }
+
+  .admin-drawer-backdrop.is-open {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background-color: rgba(37, 40, 43, 0.45);
+    z-index: 40;
+  }
+}
+
+/* Admin Grids */
+.kpi-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-4);
+}
+
+@media (min-width: 640px) {
+  .kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 960px) {
+  .kpi-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-6);
+  }
+}
+
+.admin-split {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-6);
+}
+
+@media (min-width: 1024px) {
+  .admin-split {
+    grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr);
+  }
+}
+
+.analytics-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-4);
+}
+
+@media (min-width: 720px) {
+  .analytics-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1100px) {
+  .analytics-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-5);
+  }
+}
+
+/* PWA Install Banner */
+.pwa-banner {
+  background-color: var(--brand-tint);
+  border: 1px solid #F0CCD4;
+  border-radius: var(--radius-card);
+  padding: 12px 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
