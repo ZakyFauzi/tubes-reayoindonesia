@@ -1,45 +1,183 @@
-# AYO Indonesia — Progressive Web App (PWA)
+<p align="center">
+  <img src="./assets/icons/ayo-logo.svg" alt="AYO Indonesia Logo" width="128" height="68" />
+</p>
 
-Aplikasi web progresif (**mobile-first & desktop-responsive**) yang dibangun dari rancangan UI/UX Figma **AyoIndonesia-RSI** (19 Use Case / 8 Functional Requirement DPSI) dan terintegrasi dengan dataset lengkap `ayo_indonesia.sql`.
+<h1 align="center">AYO Indonesia — Progressive Web App (PWA)</h1>
 
-## Pembagian Peran (Roles)
+<p align="center">
+  Platform web progresif (<strong>mobile-first &amp; desktop-responsive</strong>) untuk booking lapangan olahraga, aktivitas komunitas (Main Bareng, Klub, Sparring, Papan Taktik, Kas Bersama, Turnamen), serta dashboard operasional <strong>AYO Venue Management</strong>.
+</p>
 
-Sesuai rancangan di Figma, aplikasi memiliki **2 sisi utama** (dengan sub-peran di sisi komunitas):
+<p align="center">
+  <a href="https://tubes-reayoindonesia.vercel.app"><strong>🚀 Live Demo (Vercel)</strong></a>
+  ·
+  <a href="https://www.figma.com/design/SovRuwH8u6CWcF356sP4yw/AyoIndonesia-RSI"><strong>🎨 Rancangan UI/UX Figma</strong></a>
+  ·
+  <a href="./supabase/schema.sql"><strong>🗄️ Skema Supabase SQL</strong></a>
+</p>
 
-1. **Sisi Pemain & Komunitas (`M01`–`M22`)** — mobile-first dengan bottom nav di HP dan rail navigasi di desktop:
-   - **Pemain** (contoh: *Dita Pramesti*): Cari venue (`M03`), pilih lapangan & slot single/multi-jam (`M04`), ringkasan & pembayaran QRIS/VA/E-Wallet/Saldo AYO (`M05`–`M06`), e-tiket (`M07`), aktivitas saya (`M08`), gabung Main Bareng (`M10`–`M11`), verifikasi identitas e-KTP/KYC (`M20`), lihat transparansi kas (`M21`).
-   - **Host Mabar** (contoh: *Fajar Maulana*): Membuat, meninjau, dan menerbitkan aktivitas Main Bareng (`M12` → `M11`).
-   - **Manajer / Pengurus Klub** (contoh: *Raka Putra*): Ubah profil & logo klub (`M09`), kelola tantangan sparring (`M13`), chat & papan taktik drag-and-drop (`M14`–`M15`), catat skor Gametime & Leaderboard (`M16`–`M17`), putar/unduh klip MatchCam (`M18`), kelola integritas roster turnamen (`M19`), dan ajukan pencairan kas bersama dengan PIN 6 digit (`M22`).
-2. **Sisi Pengelola Venue / Admin (`D01`–`D06`)** — dashboard desktop AYO Venue Management (responsif dengan drawer di tablet/HP):
-   - **Ringkasan KPI (`D01`)**: Booking hari ini, pemasukan berhasil, pemakaian slot, reservasi terdekat, daftar perlu tindak lanjut, serta perbandingan snapshot Sebelum/Sesudah bayar.
-   - **Jadwal Lapangan (`D02`)**: Matriks slot per lapangan dengan aksi tutup/buka perawatan serta proteksi konflik untuk slot yang sudah dipesan.
-   - **Booking & Pembayaran (`D03`) & Detail Booking (`D04`)**: Pencarian & multi-filter, tabel transaksi, kontak pemesan tersamarkan, riwayat status, dan konfirmasi pembayaran.
-   - **Venue & Lapangan (`D05`)**: Ubah profil venue, tambah/ubah lapangan, validasi tarif > Rp0, dan unggah foto katalog.
-   - **Analisis Transaksi (`D06`)**: 6 kartu visualisasi data dinamis dengan drill-down ke tabel transaksi.
+<p align="center">
+  <img alt="PWA Ready" src="https://img.shields.io/badge/PWA-Installable%20%26%20Offline-9E0620?style=flat-square" />
+  <img alt="Architecture" src="https://img.shields.io/badge/Stack-HTML5%20%7C%20CSS3%20%7C%20ES%20Modules-25282B?style=flat-square" />
+  <img alt="Coverage" src="https://img.shields.io/badge/DPSI-19%20Use%20Cases%20%7C%208%20FR-14603D?style=flat-square" />
+  <img alt="Deploy" src="https://img.shields.io/badge/Deploy-Vercel%20%2F%20Netlify-000000?style=flat-square" />
+</p>
+
+---
+
+## Ringkasan Proyek
+
+Aplikasi ini dikembangkan sebagai implementasi sistem informasi berbasis web (**Progressive Web App**) untuk studi kasus **AYO Indonesia** pada mata kuliah **Rekayasa Sistem Informasi (RSI)**. Seluruh antarmuka, token desain, dan alur interaksi diturunkan langsung dari rancangan Figma (`AyoIndonesia-RSI`) serta diintegrasikan dengan dataset relasional lengkap dari [`ayo_indonesia.sql`](./ayo_indonesia.sql).
+
+### Keunggulan Utama
+- **Instalable PWA & Offline-First** — Dilengkapi `manifest.webmanifest`, ikon aplikasi resmi AYO Indonesia (`any` & `maskable`), dan Service Worker (`sw.js`) dengan strategi caching offline.
+- **Responsif di Semua Perangkat** — Tata letak *mobile-first* dengan navigasi bawah pada ponsel dan beradaptasi otomatis menjadi *sidebar rail* & grid multi-kolom pada tablet/desktop.
+- **Autentikasi & Proteksi Rute Berbasis Peran** — Pintu masuk melalui halaman **Masuk / Daftar** dengan *route guard* yang memisahkan ruang kerja **Pemain & Komunitas** dan **Pengelola Venue (Admin)**.
+- **Sinkronisasi Data Lintas Peran** — Transaksi booking, pembayaran, penutupan slot perawatan, perubahan tarif, verifikasi identitas (KYC), hingga mutasi kas tersinkron secara *real-time* dalam satu *reactive store*.
+- **Zero-Build Deployment** — Dibangun dengan ES Modules murni tanpa dependensi bundler sehingga ringan (~730 KB), cepat dimuat, dan siap deploy instan ke Vercel maupun Netlify.
+
+---
+
+## Pembagian Peran & Pemetaan Fitur (19 UC / 8 FR)
+
+### 1. Sisi Pemain, Host & Komunitas (`M01`–`M22`)
+
+| Layar | Modul / Fitur | Pemetaan DPSI | Keterangan |
+| :--- | :--- | :--- | :--- |
+| `M01` | **Masuk & Daftar** | `UC-01` | Login email/nomor HP, registrasi akun Pemain atau Pengelola Venue, validasi input & reset sandi |
+| `M02` | **Beranda** | — | Pemilihan kota, pintasan layanan utama, agenda klub, rekomendasi venue & banner instalasi PWA |
+| `M03` | **Cari Venue** | `UC-03`, `FR-01` | Pencarian venue Bandung & Cimahi, filter cabang olahraga (7 cabor), batas harga, dan status buka |
+| `M04` | **Detail Venue & Slot** | `UC-03`, `UC-04`, `FR-02`, `FR-03` | Pilih lapangan, tanggal, dan slot jam WIB (mendukung *single* & *multi-slot*) beserta proteksi slot bentrok |
+| `M05`–`M07` | **Ringkasan, Pembayaran & E-Tiket** | `UC-04`, `UC-06`, `FR-03`, `FR-04` | Penguncian slot 15 menit, kanal QRIS / Virtual Account / E-Wallet / Saldo AYO, dan E-Tiket QR |
+| `M08` | **Aktivitas Saya** | `FR-05` | Daftar booking aktif & riwayat, lanjutan pembayaran tertunda, mabar diikuti, serta akses Gametime & MatchCam |
+| `M09` | **Klub & Anggota** | `UC-02`, `UC-19` | Profil klub (*Cendana FC*), daftar anggota beserta peran (Manajer/Host/Pemain), ubah profil & unggah logo |
+| `M10`–`M12` | **Main Bareng (Pemain & Host)** | `UC-07`, `UC-08` | Pencarian sesi mabar, gabung + bayar iuran (`M06-IURAN`), serta formulir **Host** untuk membuat & menerbitkan mabar |
+| `M13`–`M14` | **Tantangan Sparring & Chat** | `UC-09`, `UC-10` | Tab tantangan masuk/terkirim, terima/tolak/ajukan sparring baru, dan ruang percakapan tim |
+| `M15` | **Papan Taktik Digital** | `UC-11` | Papan lapangan interaktif *drag-and-drop* (mouse & sentuh), simpan koordinat formasi, dan bagikan ke chat |
+| `M16`–`M18` | **Gametime, Leaderboard & MatchCam** | `UC-12`, `UC-13`, `UC-18` | Pencatatan skor & statistik pemain, pembaruan klasemen otomatis, serta pemutar & unduhan klip highlight |
+| `M19`–`M20` | **Turnamen, Roster & Verifikasi e-KTP** | `UC-14`, `UC-15` | Verifikasi identitas 16 digit NIK dengan deteksi duplikasi, status kelayakan roster, dan penguncian roster |
+| `M21`–`M22` | **Kas Bersama & Pencairan Dana** | `UC-16`, `UC-17` | Transparansi mutasi masuk/keluar untuk anggota, serta pencairan kas oleh pengurus dengan validasi saldo & PIN 6 digit |
+
+### 2. Sisi Pengelola Venue / Admin (`D01`–`D06`)
+
+| Layar | Modul / Fitur | Pemetaan DPSI | Keterangan |
+| :--- | :--- | :--- | :--- |
+| `D01` | **Ringkasan Venue** | `FR-07` | Kartu KPI (*Booking hari ini*, *Pemasukan berhasil*, *Pemakaian slot*), reservasi terdekat, dan tindak lanjut pembayaran |
+| `D02` | **Jadwal Lapangan** | `UC-05`, `FR-06` | Matriks ketersediaan per lapangan × jam WIB, tutup/buka slot perawatan, dan proteksi konflik pada slot *Dipesan* |
+| `D03`–`D04` | **Booking, Pembayaran & Detail** | `FR-07`, `FR-08` | Pencarian & multi-filter transaksi, kontak pemesan tersamarkan, riwayat status (*timeline*), dan konfirmasi lunas |
+| `D05` | **Venue & Lapangan** | `UC-05`, `UC-19`, `FR-06` | Pengelolaan data master 21 venue & 39 lapangan, tambah lapangan baru, validasi tarif (`> Rp0`), dan unggah foto katalog |
+| `D06` | **Analisis Transaksi** | `FR-08` | 6 visualisasi dinamis (tren bulanan, olahraga, metode bayar, pemakaian lapangan, booking per venue, distribusi status) |
+
+---
+
+## Sistem Desain (Figma Tokens)
+
+Seluruh komponen UI mengikuti token desain dari halaman `01 Fondasi & Komponen`:
+
+| Token | Nilai | Penggunaan |
+| :--- | :--- | :--- |
+| `Merek/Utama` | `#9E0620` | Warna utama brand AYO, tombol primer, header pengelola, ikon aktif |
+| `Teks/Utama` | `#25282B` | Judul, isi utama, nilai KPI |
+| `Teks/Sekunder` | `#62686F` | Subjudul, metadata, label sekunder |
+| `Permukaan/Putih` & `Kanvas` | `#FFFFFF` / `#F7F8FA` | Kartu, modal, latar halaman |
+| `Garis/Default` | `#E8E8E8` | Border kartu, pemisah baris, input default |
+| `Status/Berhasil` | `#14603D` (`#EAF5EF`) | Lunas, Berhasil, Terverifikasi, Buka |
+| `Status/Menunggu` | `#805000` (`#FFF4DF`) | Menunggu pembayaran, Terkunci sementara |
+| `Status/Gagal` | `#A32032` (`#FDEEEF`) | Ditolak, Kedaluwarsa, Validasi error |
+| **Tipografi & Dimensi** | `Rubik` (400–700) | Radius `8px`/`12px`, tinggi tombol `44px`, tinggi input `48px`, fokus `2px` |
+
+---
+
+## Dataset & Struktur Direktori
+
+Dataset aplikasi dimuat dari [`ayo_indonesia.sql`](./ayo_indonesia.sql) ke [`js/data/sqlSeed.js`](./js/data/sqlSeed.js) mencakup **12 tabel relasional** (`users` 50+ akun, `venue` 21 lokasi Bandung & Cimahi, `lapangan` 39 unit, `booking`, `jadwalslot`, `pembayaran`, `kas_komunitas`, `mutasi_kas`, `formasi_taktik`, `turnamen`, `roster_turnamen`, dan `verifikasi_identitas`).
+
+```text
+tubes-reayoindonesia/
+├── index.html                  # Shell utama PWA & font Rubik
+├── manifest.webmanifest        # Konfigurasi instalasi PWA & shortcuts
+├── sw.js                       # Service Worker offline-first
+├── vercel.json                 # Konfigurasi header PWA untuk Vercel
+├── netlify.toml                # Konfigurasi header & redirect Netlify
+├── ayo_indonesia.sql           # Dump SQL sumber (MariaDB/MySQL)
+├── supabase/
+│   └── schema.sql              # Skema PostgreSQL & RLS siap pakai untuk Supabase
+├── assets/
+│   ├── icons/                  # Logo resmi AYO SVG, ikon navigasi & ikon PWA PNG
+│   └── images/                 # Foto venue, logo klub & avatar pemain
+├── css/
+│   ├── tokens.css              # Design tokens, warna & skala tipografi
+│   ├── components.css          # Button, Input, Badge, Chip, Slot, Modal, Toast
+│   ├── layout.css              # Layout responsif Auth, Pemain & Admin Dashboard
+│   └── screens.css             # Tabel, Matriks Jadwal, Papan Taktik, Grafik, MatchCam
+└── js/
+    ├── app.js                  # Hash SPA Router, Route Guards & SW registration
+    ├── components/ui.js        # Helper komponen UI, QR SVG & shell navigasi
+    ├── data/
+    │   ├── sqlSeed.js          # Dataset terekstrak dari ayo_indonesia.sql
+    │   ├── store.js            # Reactive state store & aturan bisnis (localStorage)
+    │   └── supabaseAdapter.js  # Adapter opsional untuk sinkronisasi cloud Supabase
+    └── views/
+        ├── player/             # auth.js, home.js, venues.js, booking.js, club.js, match.js, governance.js
+        └── admin/              # shell.js, dashboard.js, schedule.js, bookings.js, venue.js, analytics.js
+```
+
+---
+
+## Akun Uji Coba
+
+Gunakan halaman **Masuk** (kata sandi bebas minimal 6 karakter, mis. `ayo2026`) atau buat akun baru langsung melalui tab **Daftar**:
+
+| Peran | Nama | Email | Akses Utama |
+| :--- | :--- | :--- | :--- |
+| **Pemain** | Dita Pramesti | `dita.pramesti@contoh.id` | Booking lapangan, pembayaran, mabar, KYC e-KTP, kas (baca) |
+| **Host Mabar** | Fajar Maulana | `fajar.maulana@contoh.id` | Seluruh fitur pemain + buat/terbitkan aktivitas mabar & kas |
+| **Manajer Klub** | Raka Putra | `raka.putra@contoh.id` | Profil klub, sparring, papan taktik, kunci roster turnamen, pencairan kas |
+| **Pengelola Venue (Admin)** | Budi Santoso | `budi.santoso@ayo.co.id` | Dashboard `D01`–`D06` (KPI, matriks jadwal, transaksi, master venue, analisis) |
+
+> Seluruh 50 alamat email pengguna yang terdapat pada [`ayo_indonesia.sql`](./ayo_indonesia.sql) juga aktif dan dapat digunakan untuk login.
+
+---
 
 ## Menjalankan Secara Lokal
 
-Tidak memerlukan build step maupun `npm install`. Jalankan server statis apa saja di direktori proyek:
+Tidak memerlukan instalasi `node_modules` atau proses *build*. Cukup jalankan server HTTP statis di direktori proyek:
 
-```powershell
+```bash
+# Menggunakan Python 3
 python -m http.server 8080
 ```
 
-Lalu buka `http://localhost:8080` — aplikasi langsung membuka halaman **Masuk / Daftar** (bisa daftar akun baru sebagai Pemain atau Pengelola Venue, atau masuk menggunakan akun yang sudah tersedia):
+Buka **`http://127.0.0.1:8080`** di browser desktop atau perangkat mobile.
 
-- **Pemain**: `dita.pramesti@contoh.id` (kata sandi min. 6 karakter, mis. `ayo2026`)
-- **Host Mabar**: `fajar.maulana@contoh.id`
-- **Manajer Klub**: `raka.putra@contoh.id`
-- **Pengelola Venue (Admin)**: `budi.santoso@ayo.co.id`
-- Seluruh 50 akun email dari `ayo_indonesia.sql` juga bisa digunakan untuk login.
+---
 
-## Deploy Gratis (Vercel / Netlify)
+## Deployment & Instalasi PWA
 
-- **Netlify Drop**: Tarik langsung seluruh folder proyek ke https://app.netlify.com/drop (file `netlify.toml` sudah tersedia).
-- **Vercel / Netlify via GitHub**: Push repo ini ke GitHub, lalu hubungkan di Vercel atau Netlify — tanpa perlu build command (`vercel.json` & `netlify.toml` sudah siap).
+### Deploy ke Vercel / Netlify (Gratis)
+1. Hubungkan repository GitHub ini ke [Vercel](https://vercel.com/new) atau [Netlify](https://app.netlify.com/start).
+2. Pilih **Framework Preset: `Other`** dan biarkan **Build Command** serta **Output Directory** kosong (berkas [`vercel.json`](./vercel.json) dan [`netlify.toml`](./netlify.toml) sudah dikonfigurasi).
+3. Klik **Deploy** — aplikasi langsung live dengan HTTPS aktif.
 
-## Menghubungkan ke Supabase (Tahap Lanjutan)
+### Memasang sebagai Aplikasi (PWA)
+- **Android (Chrome)**: Buka URL live → ketuk **Pasang Aplikasi / Install app** pada banner atau menu browser.
+- **iOS (Safari)**: Buka URL live → tombol **Share** → **Add to Home Screen**.
+- **Desktop (Chrome / Edge)**: Klik ikon **Install** di sisi kanan *address bar*.
 
-Saat ini seluruh data `ayo_indonesia.sql` sudah berjalan penuh secara offline-first via `localStorage`. Bila ingin menghubungkan database cloud **Supabase** (gratis):
-1. Buka **Supabase Dashboard → SQL Editor**, jalankan isi file `supabase/schema.sql`.
-2. Tambahkan `window.AYO_SUPABASE_CONFIG = { url: '...', anonKey: '...' };` sebelum `js/app.js` di `index.html`.
+---
+
+## Integrasi Supabase (Opsional — Tahap Cloud)
+
+Secara bawaan, aplikasi berjalan penuh secara lokal (*offline-first*) melalui `localStorage` sehingga tidak memerlukan konfigurasi backend tambahan. Apabila dibutuhkan sinkronisasi *multi-device* secara *real-time*:
+
+1. Buka **Supabase Dashboard → SQL Editor**, lalu jalankan berkas [`supabase/schema.sql`](./supabase/schema.sql).
+2. Tambahkan konfigurasi berikut di [`index.html`](./index.html) sebelum `<script type="module" src="./js/app.js">`:
+   ```html
+   <script>
+     window.AYO_SUPABASE_CONFIG = {
+       url: 'https://PROJECT-ID.supabase.co',
+       anonKey: 'YOUR_SUPABASE_ANON_KEY'
+     };
+   </script>
+   ```
+3. Modul [`js/data/supabaseAdapter.js`](./js/data/supabaseAdapter.js) akan otomatis mengirimkan mutasi data ke Supabase REST API.
