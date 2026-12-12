@@ -1,8 +1,9 @@
 {
+  "id": "/",
   "name": "AYO Indonesia — Olahraga & Venue Management",
   "short_name": "AYO Indonesia",
   "description": "PWA booking lapangan, main bareng, manajemen klub & kas bersama, dan dashboard pengelola venue AYO Indonesia.",
-  "start_url": "./index.html#/login",
+  "start_url": "./#/login",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
@@ -34,17 +35,17 @@
     {
       "name": "Cari Venue & Booking",
       "short_name": "Cari Venue",
-      "url": "./index.html#/m03"
+      "url": "./#/m03"
     },
     {
       "name": "Main Bareng (Mabar)",
       "short_name": "Mabar",
-      "url": "./index.html#/m10"
+      "url": "./#/m10"
     },
     {
       "name": "Dashboard Pengelola Venue",
       "short_name": "Pengelola",
-      "url": "./index.html#/d01"
+      "url": "./#/d01"
     }
   ]
 }

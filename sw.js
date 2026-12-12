@@ -1,7 +1,6 @@
-const CACHE_NAME = 'ayo-indonesia-pwa-v3';
+const CACHE_NAME = 'ayo-indonesia-pwa-v4';
 const CORE_ASSETS = [
   './',
-  './index.html',
   './manifest.webmanifest',
   './css/tokens.css',
   './css/components.css',
@@ -28,6 +27,7 @@ const CORE_ASSETS = [
   './assets/icons/ayo-logo.svg',
   './assets/icons/pwa-192.png',
   './assets/icons/pwa-512.png',
+  './assets/icons/pwa-maskable-512.png',
   './assets/icons/nav-beranda.svg',
   './assets/icons/nav-beranda-active.svg',
   './assets/icons/nav-aktivitas.svg',
@@ -43,9 +43,36 @@ const CORE_ASSETS = [
   './assets/images/avatar-fajar.png',
 ];
 
+// Chrome rejects redirected responses returned by SW for navigation requests (ERR_FAILED).
+// Rebuilding the Response guarantees response.redirected === false.
+async function toCleanResponse(response) {
+  if (!response) return response;
+  const body = await response.clone().arrayBuffer();
+  const headers = new Headers(response.headers);
+  return new Response(body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS)).then(() => self.skipWaiting())
+    caches.open(CACHE_NAME).then(async (cache) => {
+      await Promise.allSettled(
+        CORE_ASSETS.map(async (assetUrl) => {
+          try {
+            const res = await fetch(new Request(assetUrl, { cache: 'reload' }));
+            if (res && res.ok) {
+              const clean = res.redirected ? await toCleanResponse(res) : res;
+              await cache.put(assetUrl, clean);
+            }
+          } catch (_) {
+            // Skip individual transient failures during install
+          }
+        })
+      );
+    }).then(() => self.skipWaiting())
   );
 });
 
@@ -62,20 +89,39 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
+  // Navigation requests: always fetch root shell without redirect flag, fallback to cache offline
   if (event.request.mode === 'navigate') {
     event.respondWith(
-      fetch(event.request).catch(() => caches.match('./index.html'))
+      (async () => {
+        try {
+          const fresh = await fetch(new Request('./', { cache: 'no-cache' }));
+          if (fresh && fresh.ok) {
+            const clean = await toCleanResponse(fresh);
+            const cache = await caches.open(CACHE_NAME);
+            cache.put('./', clean.clone());
+            return clean;
+          }
+        } catch (_) {
+          // Offline fallback below
+        }
+        const cached = await caches.match('./');
+        if (cached) return toCleanResponse(cached);
+        return fetch(event.request);
+      })()
     );
     return;
   }
 
+  // Static assets: cache-first with background refresh
   event.respondWith(
     caches.match(event.request).then((cached) => {
       const networkFetch = fetch(event.request)
-        .then((res) => {
+        .then(async (res) => {
           if (res && res.status === 200) {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+            const clean = res.redirected ? await toCleanResponse(res) : res;
+            const cache = await caches.open(CACHE_NAME);
+            cache.put(event.request, clean.clone());
+            return clean;
           }
           return res;
         })
