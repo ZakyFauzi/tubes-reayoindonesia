@@ -1,5 +1,12 @@
 import { SQL_SEED } from './sqlSeed.js';
-import { syncMutationToSupabase } from './supabaseAdapter.js';
+import {
+  isSupabaseConfigured,
+  fetchAllFromSupabase,
+  sbUpsert,
+  sbPatch,
+  sbDelete,
+  mappers,
+} from './supabaseAdapter.js';
 
 const STORAGE_KEY = 'ayo_indonesia_pwa_state_v2';
 
@@ -675,10 +682,116 @@ function buildInitialState() {
   };
 }
 
+function maxId(list, key, floor) {
+  let max = floor;
+  for (const item of list || []) {
+    const val = Number(item?.[key]);
+    if (!Number.isNaN(val) && val >= max) max = val + 1;
+  }
+  return max;
+}
+
 class AyoStore {
   constructor() {
     this.listeners = new Set();
     this.state = this.load();
+    this.dbStatus = isSupabaseConfigured() ? 'syncing' : 'local';
+    this.dbError = null;
+    this.lastSyncAt = 0;
+    this._hydrating = null;
+    this._writeQueue = Promise.resolve();
+  }
+
+  enqueueSync(taskFn) {
+    if (!isSupabaseConfigured()) return Promise.resolve();
+    this._writeQueue = this._writeQueue
+      .then(() => taskFn())
+      .catch((err) => console.warn('[AYO DB] Sync task error:', err));
+    return this._writeQueue;
+  }
+
+  async hydrateFromSupabase(force = false) {
+    if (!isSupabaseConfigured()) {
+      this.dbStatus = 'local';
+      return false;
+    }
+    const now = Date.now();
+    if (!force && now - this.lastSyncAt < 4000) return false;
+    if (this._hydrating) return this._hydrating;
+
+    this._hydrating = (async () => {
+      try {
+        await this._writeQueue;
+        const remote = await fetchAllFromSupabase();
+        if (!remote || !remote.users?.length || !remote.venues?.length) {
+          this.dbStatus = 'empty';
+          console.warn('[AYO DB] Supabase terhubung, namun tabel masih kosong. Jalankan supabase/schema.sql di SQL Editor.');
+          return false;
+        }
+
+        // Preserve active session user if created offline before sync
+        let mergedUsers = remote.users;
+        if (this.state.session.isAuthenticated && this.state.session.currentUserID) {
+          const existsRemote = remote.users.some((u) => u.userID === this.state.session.currentUserID);
+          if (!existsRemote) {
+            const localUser = this.state.users.find((u) => u.userID === this.state.session.currentUserID);
+            if (localUser) {
+              mergedUsers = [localUser, ...remote.users];
+              sbUpsert('users', mappers.toDbUser(localUser), 'user_id');
+            }
+          }
+        }
+
+        this.state.users = mergedUsers;
+        this.state.venues = remote.venues;
+        this.state.lapangan = remote.lapangan;
+        this.state.bookings = remote.bookings;
+        this.state.slots = remote.slots;
+        this.state.payments = remote.payments;
+        this.state.kasKomunitas = remote.kasKomunitas;
+        this.state.mutasiKas = remote.mutasiKas;
+        this.state.formations = remote.formations;
+        this.state.tournaments = remote.tournaments;
+        this.state.verifications = remote.verifications;
+        if (remote.club) this.state.club = remote.club;
+        this.state.mabarList = remote.mabarList;
+        this.state.sparringList = remote.sparringList;
+        this.state.chatMessages = remote.chatMessages;
+        if (remote.gametime) this.state.gametime = remote.gametime;
+        if (remote.leaderboardTeams?.length) this.state.leaderboardTeams = remote.leaderboardTeams;
+        if (remote.leaderboardPlayers?.length) this.state.leaderboardPlayers = remote.leaderboardPlayers;
+        if (remote.matchcamClips?.length) this.state.matchcamClips = remote.matchcamClips;
+
+        // Recompute nextIds safely above highest DB IDs to prevent multi-device PK collisions
+        this.state.nextIds = {
+          booking: maxId(this.state.bookings, 'bookingID', 2000),
+          slot: maxId(this.state.slots, 'slotID', 2000),
+          payment: maxId(this.state.payments, 'pembayaranID', 2000),
+          lapangan: maxId(this.state.lapangan, 'lapanganID', 200),
+          mabar: maxId(this.state.mabarList, 'mabarID', 10),
+          sparring: maxId(this.state.sparringList, 'sparringID', 10),
+          chat: maxId(this.state.chatMessages, 'id', 10),
+          formasi: maxId(this.state.formations, 'formasiID', 200),
+          mutasi: maxId(this.state.mutasiKas, 'mutasiID', 200),
+          verifikasi: maxId(this.state.verifications, 'verifikasiID', 200),
+        };
+
+        this.dbStatus = 'connected';
+        this.dbError = null;
+        this.lastSyncAt = Date.now();
+        this.save();
+        return true;
+      } catch (err) {
+        this.dbStatus = 'error';
+        this.dbError = err.message;
+        console.warn('[AYO DB] Gagal sinkronisasi Supabase (berjalan dengan cache lokal):', err.message);
+        return false;
+      } finally {
+        this._hydrating = null;
+      }
+    })();
+
+    return this._hydrating;
   }
 
   load() {
@@ -795,6 +908,7 @@ class AyoStore {
     const user = this.getCurrentUser();
     user.saldoAyo = (user.saldoAyo || 0) + num;
     this.save();
+    this.enqueueSync(() => sbPatch('users', `user_id=eq.${user.userID}`, { saldo_ayo: user.saldoAyo }));
     return { ok: true, saldo: user.saldoAyo };
   }
 
@@ -847,20 +961,26 @@ class AyoStore {
       saldoAyo: 100000,
     };
     this.state.users.unshift(newUser);
-    this.state.verifications.push({
+    const newVerif = {
       verifikasiID: this.state.nextIds.verifikasi++,
       userID: newID,
       nik: '',
       fotoKtpUrl: '',
       statusVerifikasi: 'Belum verifikasi',
       tglVerifikasi: null,
-    });
+    };
+    this.state.verifications.push(newVerif);
     this.state.session.isAuthenticated = true;
     this.state.session.mode = isAdmin ? 'admin' : 'player';
     this.state.session.playerPersona = 'pemain';
     this.state.session.currentUserID = newID;
     this.save();
-    syncMutationToSupabase('users', 'insert', newUser);
+    this.enqueueSync(async () => {
+      const res = await sbUpsert('users', mappers.toDbUser(newUser), 'user_id');
+      if (res?.ok) {
+        await sbUpsert('verifikasi_identitas', mappers.toDbVerifikasi(newVerif), 'user_id');
+      }
+    });
     return { ok: true, user: newUser, isAdmin };
   }
 
@@ -912,9 +1032,10 @@ class AyoStore {
     };
     this.state.bookings.unshift(newBooking);
 
+    const createdSlots = [];
     hours.sort().forEach((h) => {
       const endH = `${String(parseInt(h.split(':')[0], 10) + 1).padStart(2, '0')}:00`;
-      this.state.slots.push({
+      const newSlot = {
         slotID: this.state.nextIds.slot++,
         lapanganID: Number(lapanganID),
         bookingID: bid,
@@ -922,7 +1043,9 @@ class AyoStore {
         jamMulai: h,
         jamSelesai: endH,
         status: 'Terkunci',
-      });
+      };
+      this.state.slots.push(newSlot);
+      createdSlots.push(newSlot);
     });
 
     const newPayment = {
@@ -937,7 +1060,15 @@ class AyoStore {
     this.state.draftBooking.activeBookingID = bid;
     this.state.draftBooking.paymentContext = 'booking';
     this.save();
-    syncMutationToSupabase('booking', 'insert', newBooking);
+    this.enqueueSync(async () => {
+      const res = await sbUpsert('booking', mappers.toDbBooking(newBooking), 'booking_id');
+      if (res?.ok) {
+        await Promise.all([
+          sbUpsert('jadwalslot', createdSlots.map(mappers.toDbSlot), 'slot_id'),
+          sbUpsert('pembayaran', mappers.toDbPayment(newPayment), 'pembayaran_id'),
+        ]);
+      }
+    });
     return { ok: true, booking: newBooking, payment: newPayment };
   }
 
@@ -971,7 +1102,17 @@ class AyoStore {
       label: `Pembayaran ${method} Berhasil · Booking Lunas · Slot Dipesan`,
     });
     this.save();
-    syncMutationToSupabase('pembayaran', 'update', p);
+    this.enqueueSync(async () => {
+      const tasks = [
+        sbPatch('booking', `booking_id=eq.${b.bookingID}`, { status_booking: b.statusBooking, riwayat: b.riwayat }),
+        sbPatch('pembayaran', `booking_id=eq.${b.bookingID}`, { metode_bayar: p.metodeBayar, status_bayar: p.statusBayar }),
+        sbPatch('jadwalslot', `booking_id=eq.${b.bookingID}`, { status: 'Dipesan' }),
+      ];
+      if (method === 'Saldo AYO') {
+        tasks.push(sbPatch('users', `user_id=eq.${user.userID}`, { saldo_ayo: user.saldoAyo }));
+      }
+      await Promise.all(tasks);
+    });
     return { ok: true, booking: b };
   }
 
@@ -987,6 +1128,10 @@ class AyoStore {
       label: `Pembayaran ${method} sedang diperiksa sistem`,
     });
     this.save();
+    this.enqueueSync(() => Promise.all([
+      sbPatch('booking', `booking_id=eq.${b.bookingID}`, { status_booking: b.statusBooking, riwayat: b.riwayat }),
+      sbPatch('pembayaran', `booking_id=eq.${b.bookingID}`, { metode_bayar: p.metodeBayar, status_bayar: p.statusBayar }),
+    ]));
   }
 
   expireBooking(bookingID) {
@@ -1004,6 +1149,11 @@ class AyoStore {
       label: 'Batas waktu 15 menit habis · Booking Kedaluwarsa · Slot dilepas kembali',
     });
     this.save();
+    this.enqueueSync(() => Promise.all([
+      sbPatch('booking', `booking_id=eq.${b.bookingID}`, { status_booking: b.statusBooking, riwayat: b.riwayat }),
+      sbPatch('pembayaran', `booking_id=eq.${b.bookingID}`, { status_bayar: p.statusBayar }),
+      sbPatch('jadwalslot', `booking_id=eq.${b.bookingID}`, { status: 'Tersedia' }),
+    ]));
   }
 
   // ---- Venue Manager / Admin (D01–D06, UC-05, UC-19, FR-06..FR-08) ----
@@ -1034,9 +1184,11 @@ class AyoStore {
       };
     }
 
+    let closedSlot = null;
+    let reopenedSlotID = null;
     if (action === 'close') {
       const endH = `${String(parseInt(jamMulai.split(':')[0], 10) + 1).padStart(2, '0')}:00`;
-      this.state.slots.push({
+      closedSlot = {
         slotID: this.state.nextIds.slot++,
         lapanganID: Number(lapanganID),
         bookingID: null,
@@ -1045,12 +1197,18 @@ class AyoStore {
         jamSelesai: endH,
         status: 'Ditutup',
         alasan: alasan || 'Perawatan lapangan',
-      });
+      };
+      this.state.slots.push(closedSlot);
     } else if (action === 'open' && check.slot && check.status === 'Ditutup') {
+      reopenedSlotID = check.slot.slotID;
       this.state.slots = this.state.slots.filter((s) => s.slotID !== check.slot.slotID);
     }
 
     this.save();
+    this.enqueueSync(async () => {
+      if (closedSlot) await sbUpsert('jadwalslot', mappers.toDbSlot(closedSlot), 'slot_id');
+      if (reopenedSlotID !== null) await sbDelete('jadwalslot', `slot_id=eq.${reopenedSlotID}`);
+    });
     return { ok: true };
   }
 
@@ -1078,7 +1236,10 @@ class AyoStore {
       f.tarifPerJam = tarifNum;
     }
     this.save();
-    syncMutationToSupabase('venue', 'update', v);
+    this.enqueueSync(async () => {
+      if (v) await sbUpsert('venue', mappers.toDbVenue(v), 'venue_id');
+      if (f) await sbUpsert('lapangan', mappers.toDbLapangan(f), 'lapangan_id');
+    });
     return { ok: true };
   }
 
@@ -1095,6 +1256,7 @@ class AyoStore {
     };
     this.state.lapangan.push(newField);
     this.save();
+    this.enqueueSync(() => sbUpsert('lapangan', mappers.toDbLapangan(newField), 'lapangan_id'));
     return { ok: true, field: newField };
   }
 
@@ -1107,6 +1269,7 @@ class AyoStore {
     this.state.club.deskripsi = deskripsi || this.state.club.deskripsi;
     if (logo) this.state.club.logo = logo;
     this.save();
+    this.enqueueSync(() => sbUpsert('klub', mappers.toDbKlub(this.state.club), 'club_id'));
     return { ok: true };
   }
 
@@ -1139,6 +1302,7 @@ class AyoStore {
     };
     this.state.mabarList.unshift(newMabar);
     this.save();
+    this.enqueueSync(() => sbUpsert('mabar', mappers.toDbMabar(newMabar), 'mabar_id'));
     return { ok: true, mabar: newMabar };
   }
 
@@ -1161,9 +1325,10 @@ class AyoStore {
 
     // Record contribution transparently into Kas Cendana FC!
     const kas = this.state.kasKomunitas[0];
+    let newMutasi = null;
     if (kas) {
       kas.totalSaldo += m.iuran;
-      this.state.mutasiKas.unshift({
+      newMutasi = {
         mutasiID: this.state.nextIds.mutasi++,
         kasID: kas.kasID,
         aktorUserID: user.userID,
@@ -1174,9 +1339,23 @@ class AyoStore {
         keteranganTujuan: `Iuran ${m.judul}`,
         rekening: method || 'QRIS',
         tglMutasi: '27 Nov 2026 · ' + new Date().toTimeString().slice(0, 5).replace(':', '.') + ' WIB',
-      });
+      };
+      this.state.mutasiKas.unshift(newMutasi);
     }
     this.save();
+    this.enqueueSync(() => {
+      const tasks = [sbPatch('mabar', `mabar_id=eq.${m.mabarID}`, { peserta: m.peserta })];
+      if (method === 'Saldo AYO') {
+        tasks.push(sbPatch('users', `user_id=eq.${user.userID}`, { saldo_ayo: user.saldoAyo }));
+      }
+      if (kas && newMutasi) {
+        tasks.push(
+          sbPatch('kas_komunitas', `kas_id=eq.${kas.kasID}`, { total_saldo: kas.totalSaldo }),
+          sbUpsert('mutasi_kas', mappers.toDbMutasi(newMutasi), 'mutasi_id')
+        );
+      }
+      return Promise.all(tasks);
+    });
     return { ok: true, mabar: m };
   }
 
@@ -1186,6 +1365,7 @@ class AyoStore {
     if (sp) {
       sp.status = status;
       this.save();
+      this.enqueueSync(() => sbPatch('sparring', `sparring_id=eq.${sp.sparringID}`, { status }));
     }
   }
 
@@ -1204,6 +1384,7 @@ class AyoStore {
     };
     this.state.sparringList.unshift(sp);
     this.save();
+    this.enqueueSync(() => sbUpsert('sparring', mappers.toDbSparring(sp), 'sparring_id'));
     return { ok: true, sparring: sp };
   }
 
@@ -1221,6 +1402,7 @@ class AyoStore {
     };
     this.state.chatMessages.push(msg);
     this.save();
+    this.enqueueSync(() => sbUpsert('chat_pertandingan', mappers.toDbChat(msg), 'chat_id'));
     return msg;
   }
 
@@ -1232,6 +1414,7 @@ class AyoStore {
       if (skema) f.skema = skema;
       f.tglDibuat = new Date().toISOString().slice(0, 19).replace('T', ' ');
       this.save();
+      this.enqueueSync(() => sbUpsert('formasi_taktik', mappers.toDbFormasi(f), 'formasi_id'));
       return f;
     }
     return null;
@@ -1266,6 +1449,16 @@ class AyoStore {
       }
     }
     this.save();
+    this.enqueueSync(() => {
+      const tasks = [sbUpsert('gametime_match', mappers.toDbGametime(this.state.gametime), 'match_id')];
+      if (!wasConfirmed) {
+        tasks.push(
+          sbUpsert('leaderboard_tim', this.state.leaderboardTeams, 'tim'),
+          sbUpsert('leaderboard_pemain', this.state.leaderboardPlayers, 'nama')
+        );
+      }
+      return Promise.all(tasks);
+    });
     return { ok: true };
   }
 
@@ -1274,6 +1467,7 @@ class AyoStore {
     if (c) {
       c.downloaded = true;
       this.save();
+      this.enqueueSync(() => sbPatch('matchcam_klip', `clip_id=eq.${c.clipID}`, { downloaded: true }));
     }
   }
 
@@ -1304,7 +1498,7 @@ class AyoStore {
     rec.statusVerifikasi = 'Terverifikasi';
     rec.tglVerifikasi = new Date().toISOString().slice(0, 19).replace('T', ' ');
     this.save();
-    syncMutationToSupabase('verifikasi_identitas', 'upsert', rec);
+    this.enqueueSync(() => sbUpsert('verifikasi_identitas', mappers.toDbVerifikasi(rec), 'user_id'));
     return { ok: true, verification: rec };
   }
 
@@ -1323,6 +1517,14 @@ class AyoStore {
     t.anggotaRoster.forEach((a) => { a.statusRoster = 'Terkunci'; });
     t.terakhirDiubah = `Dikirim & dikunci · ${new Date().toTimeString().slice(0, 5).replace(':', '.')} WIB`;
     this.save();
+    this.enqueueSync(() => Promise.all([
+      sbPatch('turnamen', `turnamen_id=eq.${t.turnamenID}`, {
+        roster_submitted: true,
+        roster_locked: true,
+        terakhir_diubah: t.terakhirDiubah,
+      }),
+      sbPatch('roster_turnamen', `turnamen_id=eq.${t.turnamenID}`, { status_roster: 'Terkunci' }),
+    ]));
     return { ok: true, tournament: t };
   }
 
@@ -1362,7 +1564,13 @@ class AyoStore {
     };
     this.state.mutasiKas.unshift(mutasi);
     this.save();
-    syncMutationToSupabase('mutasi_kas', 'insert', mutasi);
+    this.enqueueSync(() => Promise.all([
+      sbPatch('kas_komunitas', `kas_id=eq.${kas.kasID}`, {
+        total_saldo: kas.totalSaldo,
+        rencana_sewa: kas.rencanaSewa,
+      }),
+      sbUpsert('mutasi_kas', mappers.toDbMutasi(mutasi), 'mutasi_id'),
+    ]));
     return { ok: true, mutasi, sisaSaldo: kas.totalSaldo };
   }
 }

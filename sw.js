@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ayo-indonesia-pwa-v4';
+const CACHE_NAME = 'ayo-indonesia-pwa-v5';
 const CORE_ASSETS = [
   './',
   './manifest.webmanifest',
@@ -6,6 +6,7 @@ const CORE_ASSETS = [
   './css/components.css',
   './css/layout.css',
   './css/screens.css',
+  './js/config.js',
   './js/app.js',
   './js/data/sqlSeed.js',
   './js/data/store.js',
@@ -108,6 +109,24 @@ self.addEventListener('fetch', (event) => {
         if (cached) return toCleanResponse(cached);
         return fetch(event.request);
       })()
+    );
+    return;
+  }
+
+  // Always fetch js/config.js network-first so updated Supabase credentials apply immediately
+  if (url.pathname.endsWith('/js/config.js')) {
+    event.respondWith(
+      fetch(new Request(event.request, { cache: 'no-cache' }))
+        .then(async (res) => {
+          if (res && res.status === 200) {
+            const clean = res.redirected ? await toCleanResponse(res) : res;
+            const cache = await caches.open(CACHE_NAME);
+            cache.put(event.request, clean.clone());
+            return clean;
+          }
+          return res;
+        })
+        .catch(() => caches.match(event.request))
     );
     return;
   }

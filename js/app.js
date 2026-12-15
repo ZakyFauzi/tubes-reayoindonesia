@@ -24,7 +24,13 @@ function parseHash() {
   return { route: (parts[0] || 'login').toLowerCase(), param: parts[1] || null };
 }
 
-function renderRoute() {
+function isUserTyping() {
+  const el = document.activeElement;
+  if (!el) return false;
+  return el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT';
+}
+
+function renderRoute(preserveScroll = false) {
   const { route, param } = parseHash();
   const authed = store.isAuthenticated();
   const isAuthRoute = route === 'login' || route === 'register' || route === 'm01' || route === 'm01-register';
@@ -53,7 +59,9 @@ function renderRoute() {
     }
   }
 
-  window.scrollTo({ top: 0, behavior: 'instant' });
+  if (!preserveScroll) {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }
 
   switch (route) {
     // Public Auth Portal (M01)
@@ -156,7 +164,24 @@ if ('serviceWorker' in navigator) {
   });
 }
 
-window.addEventListener('hashchange', renderRoute);
+async function syncCloudAndRefresh(force = false) {
+  const updated = await store.hydrateFromSupabase(force);
+  if (updated && !isUserTyping()) {
+    renderRoute(true);
+  }
+}
+
+window.addEventListener('hashchange', () => {
+  renderRoute(false);
+  syncCloudAndRefresh(false);
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') {
+    syncCloudAndRefresh(true);
+  }
+});
+
 if (!window.location.hash) {
   window.location.hash = store.isAuthenticated()
     ? store.state.session.mode === 'admin'
@@ -164,4 +189,5 @@ if (!window.location.hash) {
       : '#/m02'
     : '#/login';
 }
-renderRoute();
+renderRoute(false);
+syncCloudAndRefresh(true);
