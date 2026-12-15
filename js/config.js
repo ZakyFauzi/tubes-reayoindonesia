@@ -9,6 +9,6 @@
  * Selama kedua nilai di bawah masih kosong (''), aplikasi otomatis berjalan offline dengan localStorage.
  */
 window.AYO_SUPABASE_CONFIG = {
-  url: '',
-  anonKey: '',
+  url: 'https://hlasugemwgpzfwloerxe.supabase.co',
+  anonKey: 'sb_publishable_U72UiFrBJWLIiC1ScLX3wg_x5h8W7yK',
 };
