@@ -111,12 +111,13 @@ tubes-reayoindonesia/
 │   ├── layout.css              # Layout responsif Auth, Pemain & Admin Dashboard
 │   └── screens.css             # Tabel, Matriks Jadwal, Papan Taktik, Grafik, MatchCam
 └── js/
-    ├── app.js                  # Hash SPA Router, Route Guards & SW registration
+    ├── config.js               # Konfigurasi URL & Publishable/Anon Key Supabase
+    ├── app.js                  # Hash SPA Router, Route Guards, SW & cloud sync
     ├── components/ui.js        # Helper komponen UI, QR SVG & shell navigasi
     ├── data/
     │   ├── sqlSeed.js          # Dataset terekstrak dari ayo_indonesia.sql
-    │   ├── store.js            # Reactive state store & aturan bisnis (localStorage)
-    │   └── supabaseAdapter.js  # Adapter opsional untuk sinkronisasi cloud Supabase
+    │   ├── store.js            # Reactive state store (Supabase sync + localStorage fallback)
+    │   └── supabaseAdapter.js  # Adapter REST dua arah untuk 20 tabel Supabase PostgreSQL
     └── views/
         ├── player/             # auth.js, home.js, venues.js, booking.js, club.js, match.js, governance.js
         └── admin/              # shell.js, dashboard.js, schedule.js, bookings.js, venue.js, analytics.js
@@ -166,18 +167,18 @@ Buka **`http://127.0.0.1:8080`** di browser desktop atau perangkat mobile.
 
 ---
 
-## Integrasi Supabase (Opsional — Tahap Cloud)
+## Integrasi Database Supabase (PostgreSQL)
 
-Secara bawaan, aplikasi berjalan penuh secara lokal (*offline-first*) melalui `localStorage` sehingga tidak memerlukan konfigurasi backend tambahan. Apabila dibutuhkan sinkronisasi *multi-device* secara *real-time*:
+Aplikasi mendukung **sinkronisasi dua arah (baca & tulis lintas perangkat)** ke **Supabase PostgreSQL** dengan *fallback* otomatis ke `localStorage` saat offline atau sebelum dikonfigurasi.
 
-1. Buka **Supabase Dashboard → SQL Editor**, lalu jalankan berkas [`supabase/schema.sql`](./supabase/schema.sql).
-2. Tambahkan konfigurasi berikut di [`index.html`](./index.html) sebelum `<script type="module" src="./js/app.js">`:
-   ```html
-   <script>
-     window.AYO_SUPABASE_CONFIG = {
-       url: 'https://PROJECT-ID.supabase.co',
-       anonKey: 'YOUR_SUPABASE_ANON_KEY'
-     };
-   </script>
+1. Buat project gratis di [Supabase](https://supabase.com) (disarankan region **Southeast Asia / Singapore**).
+2. Buka **SQL Editor → New query**, jalankan seluruh isi berkas [`supabase/schema.sql`](./supabase/schema.sql) untuk membuat **20 tabel relasional**, kebijakan RLS, dan data awal lengkap.
+3. Buka **Project Settings → API / API Keys**, salin **Project URL** dan **Publishable key** (`sb_publishable_...`) atau **anon public key** (`eyJ...`), lalu isi pada [`js/config.js`](./js/config.js):
+   ```js
+   window.AYO_SUPABASE_CONFIG = {
+     url: 'https://PROJECT-ID.supabase.co',
+     anonKey: 'sb_publishable_xxxxxxxxxxxx',
+   };
    ```
-3. Modul [`js/data/supabaseAdapter.js`](./js/data/supabaseAdapter.js) akan otomatis mengirimkan mutasi data ke Supabase REST API.
+   > **Catatan keamanan:** Jangan pernah memasukkan `secret` / `service_role` key pada berkas frontend.
+4. Modul [`js/data/supabaseAdapter.js`](./js/data/supabaseAdapter.js) dan [`js/data/store.js`](./js/data/store.js) akan otomatis menyinkronkan data dari dan ke Supabase di seluruh perangkat.
