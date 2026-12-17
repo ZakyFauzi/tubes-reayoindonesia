@@ -34,6 +34,7 @@ Aplikasi ini dikembangkan sebagai implementasi sistem informasi berbasis web (**
 - **Responsif di Semua Perangkat** — Tata letak *mobile-first* dengan navigasi bawah pada ponsel dan beradaptasi otomatis menjadi *sidebar rail* & grid multi-kolom pada tablet/desktop.
 - **Autentikasi & Proteksi Rute Berbasis Peran** — Pintu masuk melalui halaman **Masuk / Daftar** dengan *route guard* yang memisahkan ruang kerja **Pemain & Komunitas** dan **Pengelola Venue (Admin)**.
 - **Sinkronisasi Data Lintas Peran** — Transaksi booking, pembayaran, penutupan slot perawatan, perubahan tarif, verifikasi identitas (KYC), hingga mutasi kas tersinkron secara *real-time* dalam satu *reactive store*.
+- **Analitik Prediktif & Decision Support (DSS)** — Dilengkapi *prediction engine* berbasis Regresi Linear Sederhana (OLS), probabilitas okupansi jam sibuk, estimasi risiko *drop-off* transaksi, indikator slot cepat penuh, dan proyeksi kecukupan kas komunitas.
 - **Zero-Build Deployment** — Dibangun dengan ES Modules murni tanpa dependensi bundler sehingga ringan (~730 KB), cepat dimuat, dan siap deploy instan ke Vercel maupun Netlify.
 
 ---
@@ -47,7 +48,7 @@ Aplikasi ini dikembangkan sebagai implementasi sistem informasi berbasis web (**
 | `M01` | **Masuk & Daftar** | `UC-01` | Login email/nomor HP, registrasi akun Pemain atau Pengelola Venue, validasi input & reset sandi |
 | `M02` | **Beranda** | — | Pemilihan kota, pintasan layanan utama, agenda klub, rekomendasi venue & banner instalasi PWA |
 | `M03` | **Cari Venue** | `UC-03`, `FR-01` | Pencarian venue Bandung & Cimahi, filter cabang olahraga (7 cabor), batas harga, dan status buka |
-| `M04` | **Detail Venue & Slot** | `UC-03`, `UC-04`, `FR-02`, `FR-03` | Pilih lapangan, tanggal, dan slot jam WIB (mendukung *single* & *multi-slot*) beserta proteksi slot bentrok |
+| `M04` | **Detail Venue & Slot** | `UC-03`, `UC-04`, `FR-02`, `FR-03` | Pilih lapangan, tanggal, dan slot jam WIB (*single* & *multi-slot*), proteksi bentrok, serta **prediksi jam cepat penuh** berbasis pola historis |
 | `M05`–`M07` | **Ringkasan, Pembayaran & E-Tiket** | `UC-04`, `UC-06`, `FR-03`, `FR-04` | Penguncian slot 15 menit, kanal QRIS / Virtual Account / E-Wallet / Saldo AYO, dan E-Tiket QR |
 | `M08` | **Aktivitas Saya** | `FR-05` | Daftar booking aktif & riwayat, lanjutan pembayaran tertunda, mabar diikuti, serta akses Gametime & MatchCam |
 | `M09` | **Klub & Anggota** | `UC-02`, `UC-19` | Profil klub (*Cendana FC*), daftar anggota beserta peran (Manajer/Host/Pemain), ubah profil & unggah logo |
@@ -56,7 +57,7 @@ Aplikasi ini dikembangkan sebagai implementasi sistem informasi berbasis web (**
 | `M15` | **Papan Taktik Digital** | `UC-11` | Papan lapangan interaktif *drag-and-drop* (mouse & sentuh), simpan koordinat formasi, dan bagikan ke chat |
 | `M16`–`M18` | **Gametime, Leaderboard & MatchCam** | `UC-12`, `UC-13`, `UC-18` | Pencatatan skor & statistik pemain, pembaruan klasemen otomatis, serta pemutar & unduhan klip highlight |
 | `M19`–`M20` | **Turnamen, Roster & Verifikasi e-KTP** | `UC-14`, `UC-15` | Verifikasi identitas 16 digit NIK dengan deteksi duplikasi, status kelayakan roster, dan penguncian roster |
-| `M21`–`M22` | **Kas Bersama & Pencairan Dana** | `UC-16`, `UC-17` | Transparansi mutasi masuk/keluar untuk anggota, serta pencairan kas oleh pengurus dengan validasi saldo & PIN 6 digit |
+| `M21`–`M22` | **Kas Bersama & Pencairan Dana** | `UC-16`, `UC-17` | Transparansi mutasi masuk/keluar, **prediksi kecukupan kas & proyeksi akhir bulan**, serta pencairan kas oleh pengurus dengan validasi saldo & PIN 6 digit |
 
 ### 2. Sisi Pengelola Venue / Admin (`D01`–`D06`)
 
@@ -66,7 +67,7 @@ Aplikasi ini dikembangkan sebagai implementasi sistem informasi berbasis web (**
 | `D02` | **Jadwal Lapangan** | `UC-05`, `FR-06` | Matriks ketersediaan per lapangan × jam WIB, tutup/buka slot perawatan, dan proteksi konflik pada slot *Dipesan* |
 | `D03`–`D04` | **Booking, Pembayaran & Detail** | `FR-07`, `FR-08` | Pencarian & multi-filter transaksi, kontak pemesan tersamarkan, riwayat status (*timeline*), dan konfirmasi lunas |
 | `D05` | **Venue & Lapangan** | `UC-05`, `UC-19`, `FR-06` | Pengelolaan data master 21 venue & 39 lapangan, tambah lapangan baru, validasi tarif (`> Rp0`), dan unggah foto katalog |
-| `D06` | **Analisis Transaksi** | `FR-08` | 6 visualisasi dinamis (tren bulanan, olahraga, metode bayar, pemakaian lapangan, booking per venue, distribusi status) |
+| `D06` | **Analisis Transaksi & Prediksi (DSS)** | `FR-08` | 6 visualisasi historis + **prediksi pemasukan & booking bulan depan (Regresi Linear OLS)**, **prediksi jam sibuk (WIB)**, **risiko *drop-off* & omzet berisiko**, serta modal audit metode & rumus |
 
 ---
 
@@ -117,6 +118,7 @@ tubes-reayoindonesia/
     ├── data/
     │   ├── sqlSeed.js          # Dataset terekstrak dari ayo_indonesia.sql
     │   ├── store.js            # Reactive state store (Supabase sync + localStorage fallback)
+    │   ├── predictionEngine.js # Engine prediksi DSS (OLS, jam sibuk, risiko drop-off, kas)
     │   └── supabaseAdapter.js  # Adapter REST dua arah untuk 20 tabel Supabase PostgreSQL
     └── views/
         ├── player/             # auth.js, home.js, venues.js, booking.js, club.js, match.js, governance.js
