@@ -1,4 +1,5 @@
 import { store, formatRp } from '../../data/store.js';
+import { predictKasRunway } from '../../data/predictionEngine.js';
 import { esc, statusBadge, avatarHtml, renderPlayerShell, openModal, closeModal, showToast } from '../../components/ui.js';
 
 // M19 — Turnamen & Roster (Integritas Roster & Verifikasi)
@@ -327,6 +328,7 @@ export function renderKasScreen(root) {
     const kas = store.state.kasKomunitas.find((k) => k.kasID === selectedKasID) || store.state.kasKomunitas[0];
     const mutations = store.state.mutasiKas.filter((m) => m.kasID === kas.kasID);
     const isAdminOrHost = store.state.session.playerPersona === 'manajer' || store.state.session.playerPersona === 'host';
+    const kasForecast = predictKasRunway({ kas, mutations });
 
     const contentHtml = `
       <section class="card card-lg" style="display:flex;flex-direction:column;gap:12px;">
@@ -346,6 +348,41 @@ export function renderKasScreen(root) {
           </span>
         </div>
         <p class="t-meta">Saldo awal ${formatRp(kas.saldoAwal)} · Setiap mutasi tercatat transparan (pelaku, nominal, tanggal &amp; tujuan).</p>
+      </section>
+
+      <section class="card" style="display:flex;flex-direction:column;gap:12px;" aria-label="Prediksi kecukupan kas komunitas">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <div>
+            <h2 class="t-card-title">Prediksi kecukupan kas</h2>
+            <p class="t-meta">Berdasarkan pola iuran masuk &amp; target sewa ${formatRp(kasForecast.targetSewa)}/sesi</p>
+          </div>
+          <span class="badge badge-${kasForecast.statusTone}">${esc(kasForecast.statusLabel)}</span>
+        </div>
+
+        <div class="kas-forecast-grid">
+          <div class="kas-forecast-metric">
+            <span class="t-meta">Daya tahan saldo saat ini</span>
+            <strong style="font-size:16px;">${kasForecast.sessionsCovered} sesi sewa</strong>
+            <span class="t-meta">${kasForecast.cukupSesiBerikutnya ? `Sisa ${formatRp(kasForecast.sisaSetelah1Sewa)} pasca sewa` : `Kurang ${formatRp(Math.abs(kasForecast.sisaSetelah1Sewa))}`}</span>
+          </div>
+          <div class="kas-forecast-metric">
+            <span class="t-meta">Proyeksi akhir bulan (4 sesi)</span>
+            <strong style="font-size:16px;" class="${kasForecast.proyeksiAkhirBulan >= 0 ? 't-success' : 't-error'}">
+              ${kasForecast.proyeksiAkhirBulan >= 0 ? `+${formatRp(kasForecast.proyeksiAkhirBulan)}` : `−${formatRp(kasForecast.defisitBulanan)}`}
+            </strong>
+            <span class="t-meta">Target 4 sesi: ${formatRp(kasForecast.kebutuhanSebulan)}</span>
+          </div>
+        </div>
+
+        <div class="predict-advice" style="margin-top:0;">
+          ${
+            !kasForecast.cukupSesiBerikutnya
+              ? `Saldo kas saat ini belum mencukupi jadwal sewa berikutnya (${formatRp(kasForecast.targetSewa)}). Disarankan menghimpun tambahan iuran minimal ${formatRp(Math.abs(kasForecast.sisaSetelah1Sewa))}.`
+              : kasForecast.defisitBulanan > 0
+                ? `Saldo cukup untuk jadwal terdekat, namun untuk 4 sesi sebulan ke depan disarankan iuran rutin sekitar ${formatRp(kasForecast.saranIuranPerAnggota)}/anggota.`
+                : `Kas komunitas berada dalam kondisi sehat. Estimasi iuran masuk bulanan (${formatRp(kasForecast.estimasiMasukBulan)}) mencukupi jadwal rutin 4 sesi bulan depan.`
+          }
+        </div>
       </section>
 
       <section style="display:flex;flex-direction:column;gap:10px;">

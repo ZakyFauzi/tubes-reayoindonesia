@@ -1,5 +1,10 @@
 import { store, formatRp } from '../../data/store.js';
-import { esc } from '../../components/ui.js';
+import {
+  predictNextMonthRevenue,
+  predictPeakHours,
+  predictDropoffRisk,
+} from '../../data/predictionEngine.js';
+import { esc, openModal, closeModal } from '../../components/ui.js';
 import { renderAdminShell, bindAdminShellEvents } from './shell.js';
 
 // D06 — Analisis Transaksi (6 Dynamic Analytics Cards + Drill-down to D03)
@@ -23,18 +28,18 @@ export function renderAdminAnalyticsScreen(root) {
     const paid = matchingBookings.filter((b) => b.statusBooking === 'Lunas' && b.payment?.statusBayar === 'Berhasil');
     const totalRev = paid.reduce((acc, b) => acc + (b.payment?.jumlahBayar || 0), 0);
 
-    // 1. Monthly Revenue Trend (Sep, Okt, Nov 2026)
+    // 1. Monthly Revenue Trend (Sep, Okt, Nov 2026) + Booking Counts for Forecasting
     let monthly = [
-      { label: 'Sep', val: 0 },
-      { label: 'Okt', val: 0 },
-      { label: 'Nov', val: 0 },
+      { label: 'Sep', val: 0, count: 0 },
+      { label: 'Okt', val: 0, count: 0 },
+      { label: 'Nov', val: 0, count: 0 },
     ];
     if (!isAllVenues && Number(scopeVenue) === 0 && scopePeriod === '2026-11-27') {
       // Exact Figma D06 comparison trend for Arena Cendana + live Nov total
       monthly = [
-        { label: 'Sep', val: 1260000 },
-        { label: 'Okt', val: 1620000 },
-        { label: 'Nov', val: totalRev },
+        { label: 'Sep', val: 1260000, count: 7 },
+        { label: 'Okt', val: 1620000, count: 9 },
+        { label: 'Nov', val: totalRev, count: paid.length },
       ];
     } else {
       const allForVenue = store.state.bookings
@@ -43,12 +48,41 @@ export function renderAdminAnalyticsScreen(root) {
         .filter((b) => b && b.statusBooking === 'Lunas' && b.payment?.statusBayar === 'Berhasil');
       allForVenue.forEach((b) => {
         const dt = b.slots?.[0]?.tanggal || b.tglTransaksi || '';
-        if (dt.startsWith('2026-09')) monthly[0].val += b.payment.jumlahBayar;
-        else if (dt.startsWith('2026-10')) monthly[1].val += b.payment.jumlahBayar;
-        else monthly[2].val += b.payment.jumlahBayar;
+        if (dt.startsWith('2026-09')) {
+          monthly[0].val += b.payment.jumlahBayar;
+          monthly[0].count += 1;
+        } else if (dt.startsWith('2026-10')) {
+          monthly[1].val += b.payment.jumlahBayar;
+          monthly[1].count += 1;
+        } else {
+          monthly[2].val += b.payment.jumlahBayar;
+          monthly[2].count += 1;
+        }
       });
     }
-    const maxMonth = Math.max(1, ...monthly.map((m) => m.val));
+
+    // Predictive Analytics (DSS) computed live from store/Supabase data
+    const revForecast = predictNextMonthRevenue(monthly);
+    const peakForecast = predictPeakHours({
+      store,
+      venueID: isAllVenues ? 0 : Number(scopeVenue),
+      isAllVenues,
+    });
+    const scopedAllBookings = store.state.bookings
+      .filter((b) => isAllVenues || b.venueID === Number(scopeVenue))
+      .map((b) => store.getBookingFull(b.bookingID))
+      .filter(Boolean);
+    const riskForecast = predictDropoffRisk({
+      store,
+      bookings: scopedAllBookings,
+      forecastedRevenue: revForecast.predictedVal,
+    });
+
+    const monthlyWithForecast = [
+      ...monthly.map((m) => ({ ...m, isForecast: false })),
+      { label: revForecast.nextLabel, val: revForecast.predictedVal, count: revForecast.predictedBookings, isForecast: true },
+    ];
+    const maxMonth = Math.max(1, ...monthlyWithForecast.map((m) => m.val));
 
     // 2. Revenue by Sport
     const sportTotals = {};
@@ -110,22 +144,30 @@ export function renderAdminAnalyticsScreen(root) {
       </div>
 
       <section class="analytics-grid">
-        <!-- 1. Tren pemasukan bulanan -->
+        <!-- 1. Tren pemasukan bulanan + Prediksi Des 2026 -->
         <article class="chart-card" data-drill-d03="1">
-          <div>
-            <h2 class="t-card-title">Tren pemasukan bulanan</h2>
-            <p class="t-meta">Rp juta · Sep–Nov 2026 · pembayaran berhasil</p>
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+            <div>
+              <h2 class="t-card-title">Tren pemasukan bulanan</h2>
+              <p class="t-meta">Rp juta · Sep–Nov aktual · Des* prediksi</p>
+            </div>
+            <span class="badge badge-brand">Prediksi Des*</span>
           </div>
           <div class="vbar-chart">
-            ${monthly
+            ${monthlyWithForecast
               .map((m) => {
                 const pct = Math.max(12, Math.round((m.val / maxMonth) * 100));
                 const juta = (m.val / 1000000).toFixed(2).replace('.', ',');
+                const fillCls = m.isForecast
+                  ? 'is-forecast'
+                  : m.val === Math.max(...monthly.map((x) => x.val)) && m.val > 0
+                    ? 'is-peak'
+                    : '';
                 return `
                 <div class="vbar-col">
-                  <span class="vbar-val">${juta}</span>
-                  <div class="vbar-fill ${m.val === maxMonth && m.val > 0 ? 'is-peak' : ''}" style="height:${pct}%;"></div>
-                  <span class="t-meta">${m.label}</span>
+                  <span class="vbar-val ${m.isForecast ? 't-brand' : ''}">${juta}</span>
+                  <div class="vbar-fill ${fillCls}" style="height:${pct}%;"></div>
+                  <span class="t-meta" style="${m.isForecast ? 'color:var(--brand-primary);font-weight:600;' : ''}">${m.label}</span>
                 </div>
               `;
               })
@@ -233,6 +275,129 @@ export function renderAdminAnalyticsScreen(root) {
           <p class="t-meta" style="margin-top:auto;">Pembayaran berhasil: ${paid.length}</p>
         </article>
       </section>
+
+      <!-- Prediksi & Rekomendasi Operasional (DSS) -->
+      <section class="predict-section" aria-label="Prediksi dan rekomendasi operasional">
+        <div class="predict-header">
+          <div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <h2 class="t-section-title">Prediksi &amp; rekomendasi operasional</h2>
+              <span class="badge badge-brand">Decision Support</span>
+            </div>
+            <p class="t-secondary" style="margin-top:4px;">
+              Dihitung otomatis dari data historis transaksi, slot jam, dan kanal pembayaran yang tercatat.
+            </p>
+          </div>
+          <button type="button" class="btn btn-outline btn-sm" id="btn-predict-method">Lihat metode &amp; rumus</button>
+        </div>
+
+        <div class="predict-grid">
+          <!-- Prediksi 1: Proyeksi Pemasukan & Booking Bulan Depan -->
+          <article class="predict-card">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+              <div>
+                <h3 class="t-card-title">Proyeksi ${esc(revForecast.nextFullLabel)}</h3>
+                <p class="t-meta">${esc(revForecast.methodName)}</p>
+              </div>
+              <span class="badge ${revForecast.growthPct > 0 ? 'badge-success' : revForecast.growthPct < 0 ? 'badge-error' : 'badge-neutral'}">
+                ${revForecast.growthPct > 0 ? '↗ +' : revForecast.growthPct < 0 ? '↘ ' : '→ '}${revForecast.growthPct}% vs Nov
+              </span>
+            </div>
+
+            <div>
+              <div class="predict-kpi">${formatRp(revForecast.predictedVal)}</div>
+              <p class="t-meta" style="margin-top:4px;">
+                Estimasi <strong>±${revForecast.predictedBookings} transaksi lunas</strong> · tren <strong>${esc(revForecast.trendLabel)}</strong>
+              </p>
+            </div>
+
+            <div class="predict-range">
+              <span>Konservatif<br /><strong>${formatRp(revForecast.rangeLow)}</strong></span>
+              <span style="text-align:right;">Optimis<br /><strong class="t-success">${formatRp(revForecast.rangeHigh)}</strong></span>
+            </div>
+
+            <div class="predict-advice">
+              ${
+                revForecast.growthPct >= 5
+                  ? `Tren pemasukan diproyeksikan tumbuh +${revForecast.growthPct}% di Desember. Siapkan ketersediaan lapangan pada jam sibuk agar permintaan tidak terlewat.`
+                  : `Pemasukan diprediksi cenderung ${revForecast.trendLabel.toLowerCase()}. Optimalkan promo paket mabar rutin untuk mendorong peningkatan transaksi.`
+              }
+            </div>
+          </article>
+
+          <!-- Prediksi 2: Jam Sibuk (Peak Hour) & Okupansi -->
+          <article class="predict-card">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+              <div>
+                <h3 class="t-card-title">Prediksi jam sibuk (WIB)</h3>
+                <p class="t-meta">Peluang penuh per jam · rata-rata ${peakForecast.avgOccupancyPct}%</p>
+              </div>
+              <span class="badge badge-waiting">Puncak ${esc(peakForecast.peakHours[0]?.label || '20.00')}</span>
+            </div>
+
+            <div class="peak-grid" role="list" aria-label="Peta peluang okupansi per jam">
+              ${peakForecast.hourly
+                .slice(0, 10)
+                .map(
+                  (h) => `
+                <div class="peak-cell level-${h.level}" role="listitem" title="${h.label} WIB · Peluang penuh ${h.probPct}% (${h.levelLabel})">
+                  <span class="peak-cell-time">${h.label}</span>
+                  <span class="peak-cell-pct">${h.probPct}%</span>
+                </div>
+              `
+                )
+                .join('')}
+            </div>
+
+            <div style="display:flex;gap:10px;flex-wrap:wrap;font-size:11px;color:var(--text-secondary);">
+              <span><strong class="t-brand">■</strong> Ramai ≥72%</span>
+              <span><strong class="t-waiting">■</strong> Sedang 48–71%</span>
+              <span><strong>■</strong> Sepi &lt;48%</span>
+            </div>
+
+            <div class="predict-advice">${esc(peakForecast.recommendation)}</div>
+          </article>
+
+          <!-- Prediksi 3: Risiko Booking Gagal / Kedaluwarsa -->
+          <article class="predict-card">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+              <div>
+                <h3 class="t-card-title">Risiko batal &amp; kedaluwarsa</h3>
+                <p class="t-meta">Dari ${riskForecast.totalSample} transaksi historis${riskForecast.useFallbackAll ? ' (lintas venue)' : ''}</p>
+              </div>
+              <span class="badge ${riskForecast.riskLevel === 'Tinggi' ? 'badge-error' : riskForecast.riskLevel === 'Sedang' ? 'badge-waiting' : 'badge-success'}">
+                Risiko ${esc(riskForecast.riskLevel)}
+              </span>
+            </div>
+
+            <div>
+              <div class="predict-kpi">${String(riskForecast.dropoffPct).replace('.', ',')}%</div>
+              <p class="t-meta" style="margin-top:4px;">
+                Estimasi omzet berisiko Des: <strong class="t-error">${formatRp(riskForecast.revenueAtRisk)}</strong>
+              </p>
+            </div>
+
+            <div class="hbar-list" style="gap:8px;">
+              ${riskForecast.methods
+                .slice(0, 3)
+                .map(
+                  (m) => `
+                <div class="hbar-item">
+                  <div class="hbar-head" style="font-size:12px;">
+                    <span>${esc(m.method)}</span>
+                    <span class="${m.riskPct > 20 ? 't-error' : 't-success'}" style="font-weight:600;">${m.successPct}% lunas · ${m.riskPct}% batal</span>
+                  </div>
+                  <div class="hbar-track"><div class="hbar-fill" style="width:${Math.max(4, m.successPct)}%;background-color:${m.riskPct > 20 ? 'var(--status-waiting)' : 'var(--status-success)'};"></div></div>
+                </div>
+              `
+                )
+                .join('')}
+            </div>
+
+            <div class="predict-advice">${esc(riskForecast.recommendation)}</div>
+          </article>
+        </div>
+      </section>
     `;
 
     root.innerHTML = renderAdminShell({ activeNav: 'd06', contentHtml });
@@ -260,6 +425,39 @@ export function renderAdminAnalyticsScreen(root) {
     root.querySelectorAll('[data-drill-d03]').forEach((card) => {
       card.addEventListener('click', () => {
         window.location.hash = '#/d03';
+      });
+    });
+
+    root.querySelector('#btn-predict-method')?.addEventListener('click', () => {
+      openModal({
+        title: 'Metode & rumus prediksi (DSS)',
+        bodyHtml: `
+          <div style="display:flex;flex-direction:column;gap:12px;font-size:13px;">
+            <div class="card-subtle">
+              <div class="t-label">1. Proyeksi Pemasukan &amp; Booking (${esc(revForecast.nextFullLabel)})</div>
+              <p class="t-meta" style="margin-top:4px;">Metode: <strong>${esc(revForecast.methodName)}</strong></p>
+              <p class="t-meta" style="margin-top:2px;font-family:monospace;color:var(--text-primary);">${esc(revForecast.formulaText)}</p>
+              <p class="t-meta" style="margin-top:4px;">
+                Data aktual: Sep ${formatRp(monthly[0].val)} · Okt ${formatRp(monthly[1].val)} · Nov ${formatRp(monthly[2].val)}${revForecast.rSquared !== null ? ` · R² = ${revForecast.rSquared.toFixed(2)}` : ''}
+              </p>
+            </div>
+            <div class="card-subtle">
+              <div class="t-label">2. Prediksi Jam Sibuk (Peak Hour)</div>
+              <p class="t-meta" style="margin-top:4px;">
+                Probabilitas okupansi tiap jam dihitung dari frekuensi historis tabel <code>jadwalslot</code> (${peakForecast.sampleSlots} slot terisi pada cakupan aktif) digabung dengan <em>Bayesian smoothing</em> pola permintaan jam olahraga Bandung &amp; Cimahi.
+              </p>
+            </div>
+            <div class="card-subtle">
+              <div class="t-label">3. Risiko Drop-off &amp; Omzet Berisiko</div>
+              <p class="t-meta" style="margin-top:4px;">
+                Rasio <code>(${riskForecast.riskCount} non-lunas ÷ ${riskForecast.totalSample} transaksi) = ${String(riskForecast.dropoffPct).replace('.', ',')}%</code>, dikalikan proyeksi pemasukan Desember (${formatRp(revForecast.predictedVal)}) → potensi omzet berisiko <strong>${formatRp(riskForecast.revenueAtRisk)}</strong>.
+              </p>
+            </div>
+            <p class="t-meta">Seluruh angka diperbarui otomatis secara real-time saat transaksi booking atau pembayaran baru tercatat di database.</p>
+          </div>
+        `,
+        actionsHtml: `<button type="button" class="btn btn-primary btn-full" id="btn-close-method">Mengerti</button>`,
+        onMount: (ov) => ov.querySelector('#btn-close-method')?.addEventListener('click', closeModal),
       });
     });
   }

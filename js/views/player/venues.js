@@ -1,4 +1,5 @@
 import { store, formatRp } from '../../data/store.js';
+import { predictPeakHours } from '../../data/predictionEngine.js';
 import { esc, renderPlayerShell, openModal, closeModal, showToast } from '../../components/ui.js';
 
 // M03 — Cari Venue
@@ -221,6 +222,12 @@ export function renderVenueDetailScreen(root, venueIDParam) {
     const field = store.getField(selectedFieldID) || fields[0];
     const hours = store.getOperationalHours(venue);
     const totalPrice = (field?.tarifPerJam || 0) * selectedHours.length;
+    const peakData = predictPeakHours({ store, venueID: venue.venueID, isAllVenues: false });
+    const hourDemandMap = new Map(peakData.hourly.map((x) => [x.hour, x]));
+    const availableHighDemand = hours.filter((h) => {
+      const st = store.getSlotStatus(selectedFieldID, selectedDate, h).status;
+      return st === 'Tersedia' && (hourDemandMap.get(h)?.probPct || 0) >= 70;
+    });
 
     const contentHtml = `
       <section class="card" style="padding:0;overflow:hidden;">
@@ -274,6 +281,17 @@ export function renderVenueDetailScreen(root, venueIDParam) {
           </div>
 
           ${
+            availableHighDemand.length > 0 && !isLoadingSlots
+              ? `
+            <div class="alert alert-waiting" style="margin-bottom:12px;padding:10px 12px;">
+              <span class="alert-title">Prediksi jam cepat penuh</span>
+              <span>Berdasarkan pola booking historis, jam <strong>${availableHighDemand.slice(0, 3).map((x) => x.replace(':', '.')).join(', ')} WIB</strong> paling cepat habis — disarankan pesan lebih awal.</span>
+            </div>
+          `
+              : ''
+          }
+
+          ${
             isLoadingSlots
               ? `
             <div class="slot-grid">
@@ -300,9 +318,12 @@ export function renderVenueDetailScreen(root, venueIDParam) {
                   if (info.status === 'Terkunci') {
                     return `<button type="button" class="slot-btn is-locked" data-conflict-hour="${h}">${h.replace(':', '.')} · Terkunci</button>`;
                   }
+                  const demand = hourDemandMap.get(h);
+                  const isHighDemand = (demand?.probPct || 0) >= 70;
                   return `
-                    <button type="button" class="slot-btn ${isSel ? 'is-selected' : ''}" data-hour="${h}">
+                    <button type="button" class="slot-btn ${isSel ? 'is-selected' : ''}" data-hour="${h}" title="${isHighDemand ? `Prediksi peluang penuh ${demand.probPct}%` : 'Slot tersedia'}">
                       <span>${labelRange}${isSel ? ' ✓' : ''}</span>
+                      ${isHighDemand ? `<span class="slot-demand-tag">Cepat penuh · ${demand.probPct}%</span>` : ''}
                     </button>
                   `;
                 })

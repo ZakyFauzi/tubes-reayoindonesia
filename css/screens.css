@@ -606,3 +606,164 @@
   align-items: center;
   gap: var(--space-3);
 }
+
+/* ==========================================================================
+   Predictive Analytics & Decision Support (D06, M04, M21)
+   ========================================================================== */
+.vbar-fill.is-forecast {
+  background: repeating-linear-gradient(
+    -45deg,
+    #FDEEEF,
+    #FDEEEF 6px,
+    #F8D4DA 6px,
+    #F8D4DA 12px
+  );
+  border: 1.5px dashed var(--brand-primary);
+}
+
+.predict-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding-top: var(--space-2);
+}
+
+.predict-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.predict-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-4);
+}
+
+@media (min-width: 960px) {
+  .predict-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.predict-card {
+  background-color: var(--surface-white);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-card);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.predict-kpi {
+  font-size: 28px;
+  line-height: 36px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.predict-range {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  background-color: var(--surface-canvas);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-default);
+  font-size: 12px;
+}
+
+.peak-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.peak-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 7px 4px;
+  border-radius: var(--radius-default);
+  border: 1px solid var(--border-default);
+  text-align: center;
+}
+
+.peak-cell-time {
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.peak-cell-pct {
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.peak-cell.level-ramai {
+  background-color: var(--brand-tint);
+  border-color: #E7B6BF;
+  color: var(--brand-primary);
+}
+
+.peak-cell.level-sedang {
+  background-color: var(--status-waiting-bg);
+  border-color: #F3DCAA;
+  color: var(--status-waiting);
+}
+
+.peak-cell.level-sepi {
+  background-color: var(--surface-canvas);
+  border-color: var(--border-default);
+  color: var(--text-secondary);
+}
+
+.predict-advice {
+  margin-top: auto;
+  padding: 10px 12px;
+  border-radius: var(--radius-default);
+  background-color: var(--surface-canvas);
+  border-left: 3px solid var(--brand-primary);
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--text-primary);
+}
+
+/* M04 Slot Demand Indicator */
+.slot-demand-tag {
+  font-size: 10px;
+  line-height: 14px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background-color: var(--status-waiting-bg);
+  color: var(--status-waiting);
+}
+
+.slot-btn.is-selected .slot-demand-tag {
+  background-color: rgba(255, 255, 255, 0.22);
+  color: var(--surface-white);
+}
+
+/* M21 Kas Forecast Card */
+.kas-forecast-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.kas-forecast-metric {
+  background-color: var(--surface-canvas);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-default);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}

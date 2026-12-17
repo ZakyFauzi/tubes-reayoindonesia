@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ayo-indonesia-pwa-v5';
+const CACHE_NAME = 'ayo-indonesia-pwa-v6';
 const CORE_ASSETS = [
   './',
   './manifest.webmanifest',
@@ -10,6 +10,7 @@ const CORE_ASSETS = [
   './js/app.js',
   './js/data/sqlSeed.js',
   './js/data/store.js',
+  './js/data/predictionEngine.js',
   './js/data/supabaseAdapter.js',
   './js/components/ui.js',
   './js/views/player/auth.js',
